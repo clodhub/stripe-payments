@@ -1,0 +1,293 @@
+{
+  "name": "stripe-payments",
+  "version": "0.1.0",
+  "sourceRevision": "219d7dc979278f850fe0efd83c5e11eee26c3217",
+  "title": "Stripe payments",
+  "description": "Card payments through Stripe's hosted checkout and through an app's native payment sheet, signed webhook events and refunds in the shop's currency, with a simulated mode that needs no Stripe account.",
+  "facilities": [
+    {
+      "id": "payments",
+      "description": "Hosted card checkout, payments for an app's payment sheet, webhook signature checks and refunds by idempotency key through Stripe's REST API, or simulated in the process"
+    }
+  ],
+  "provides": [
+    {
+      "id": "payments",
+      "type": "com.clodhub/payments",
+      "version": "1.0.0",
+      "path": "interfaces/payments.json"
+    }
+  ],
+  "requires": [],
+  "collect": [
+    {
+      "id": "currency",
+      "type": "string",
+      "grammar": "slug",
+      "required": false,
+      "secret": false,
+      "default": "eur"
+    },
+    {
+      "id": "secretKeyVariable",
+      "type": "string",
+      "grammar": "environment",
+      "required": false,
+      "secret": false,
+      "default": "STRIPE_SECRET_KEY"
+    },
+    {
+      "id": "webhookSecretVariable",
+      "type": "string",
+      "grammar": "environment",
+      "required": false,
+      "secret": false,
+      "default": "STRIPE_WEBHOOK_SECRET"
+    },
+    {
+      "id": "publishableKeyVariable",
+      "type": "string",
+      "grammar": "environment",
+      "required": false,
+      "secret": false,
+      "default": "STRIPE_PUBLISHABLE_KEY"
+    },
+    {
+      "id": "secretKey",
+      "type": "string",
+      "grammar": "identifier",
+      "required": false,
+      "secret": true
+    },
+    {
+      "id": "webhookSecret",
+      "type": "string",
+      "grammar": "identifier",
+      "required": false,
+      "secret": true
+    }
+  ],
+  "dependencies": [],
+  "tools": {
+    "node": "26.5"
+  },
+  "suites": [
+    {
+      "id": "web",
+      "argv": [
+        "node",
+        "--test",
+        "tests/web.test.ts"
+      ]
+    }
+  ],
+  "templates": [
+    "implementation/server/settings.ts"
+  ],
+  "text": {
+    "purpose": "The web shop takes booking deposits and sells gift cards and promotion packs, on its website and in its apps. This component starts a Stripe Checkout payment page for the line items in the shop's currency and gives the address to send the customer to; starts a payment for an app's native payment sheet (a Stripe customer, an ephemeral key in the app SDK's API version and a card payment intent); checks the signature of the event Stripe posts to the webhook route when a payment completes (`checkout.session.completed`, or `payment_intent.succeeded` for a sheet) and reads either into one summary (paid, amount, metadata, payment reference); reads a checkout or a sheet payment by its id; and refunds a payment, all of it or part, under an idempotency key, so a repeated cancellation never refunds twice. It keeps the source's choices: card payments only, adaptive pricing off, the payment page in the customer's language, the customer's email filled in, and the expiry the caller gives. It calls Stripe's REST API with `fetch`, without the stripe package. With `simulate: true` it takes payments without an account: checkouts and sheet payments are kept in the process, the application's own payment page or route completes them with `simulated.complete`, and events are signed with a published secret by Stripe's scheme.",
+    "userInputs": "`currency` is the shop's currency as a lower-case ISO 4217 code (`eur`, `gbp`, `usd`). `secretKeyVariable` and `webhookSecretVariable` name the server's environment variables that hold the Stripe secret key and the webhook endpoint's signing secret (`STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` by default); `publishableKeyVariable` names the one that holds the publishable key the apps' payment sheet needs (`STRIPE_PUBLISHABLE_KEY`), which is not a secret. `secretKey` and `webhookSecret` are the references to the two secrets in the owner's secret store; the code reads the values from the variables.",
+    "integration": "Server only. The application creates one client per process with `createPayments()`, or `createPayments({ simulate: true })` for a trial, and gives it to gift-cards and reservations. Its webhook route reads the body with `await request.text()` and the header `payments.signatureHeader` names (`stripe-signature`), calls `verifyEvent`, reads the summary with `completedCheckout(event)` and hands it to the component that `summary.metadata.kind` names (`reservation` or `gift`, as the source did); a sheet payment's event takes the same path with the same metadata. `{CHECKOUT_ID}` in a success address becomes the checkout id. An app that pays with its payment sheet sends the Stripe API version of its SDK, which `createSheetPayment` makes the ephemeral key for, and reads `publishableKey` from the shop. In simulated mode the application serves the payment page at `/simulated-checkout?id=<id>` (or where `simulatedCheckoutUrl` says) and a route the apps' simulated sheet calls: each shows `simulated.details(id)`, calls `simulated.complete(id)` when the customer pays, posts `simulated.signedEvent(summary)` to its own webhook route and, for a checkout, sends the customer to the success address, or to the cancel address. Every simulated client in the process shares the checkouts, payments and refunds, because the route handlers of a Next.js application each have their own copy of the modules. Requests to Stripe stop after 80 seconds and are tried up to three times after a lost connection, a conflict or a server error, under one idempotency key, as the stripe package does.",
+    "infrastructure": "A Stripe account with its secret key and publishable key, and a webhook endpoint at the application's webhook route for the events `checkout.session.completed` and `payment_intent.succeeded`, whose signing secret goes in the second variable. The package deploys nothing. Simulated mode needs no account and no network; never run it on a public site, because anyone can sign events with its published secret.",
+    "verification": "`tests/web.test.ts` drives live mode two ways. With a `fetch` double: the form-encoded checkout (card only, adaptive pricing off, the page language, line items, metadata without empty values, `{CHECKOUT_SESSION_ID}`, the expiry) with the Stripe-Version and Idempotency-Key headers, refusals before any request, Stripe's errors, the retries, a session read back, and refunds with a replayed key and `charge_already_refunded`. Against a local fake of Stripe's HTTP API on 127.0.0.1 (`tests/fake-stripe.ts`, no network): a sheet payment's customer, ephemeral key in the SDK's API version and card payment intent, its `payment_intent.succeeded` event read as a completed payment, the intent read back, part and full refunds with a replayed key and `charge_already_refunded`, and Stripe's refusals. It checks webhook signatures against HMAC-SHA-256 computed with node:crypto for a known secret, with Stripe's extra header entries, tampering and the 300-second window both ways, the publishable key, simulated sheet payments, the settings template and the examples. The payments class's own suite (`classes/payments-class/check.mjs`) checks the shared behaviour in simulated mode: every request field kept, refused requests, expiry, sheet payments, the signed events read through the named header, refunds by idempotency key, and a live client without its secrets refusing without a request.",
+    "scenarios": "A beauty studio takes a 50% deposit when a treatment is booked: reservations starts a checkout that expires after 35 minutes, Stripe posts the event when it is paid, and an owner's cancellation refunds the deposit once however often it is pressed. A customer books in the studio's iPhone app and pays the deposit in the payment sheet; the sheet payment's event confirms the booking as the checkout's would. A gift card buyer pays the full price and the card is issued from the webhook. A developer tries the whole shop on a laptop in simulated mode, paying on the application's own page or the app's simulated sheet.",
+    "updates": "Patch updates replace the files only. The component stores nothing in live mode (Stripe keeps the payments and the customers of sheet payments); simulated payments last as long as the process. Removing the component leaves the Stripe account and its payments as they are; remove the webhook endpoint in Stripe's dashboard."
+  },
+  "agentInstructions": "Select this component for the payments slot when the shop takes card payments: booking deposits, gift cards or promotion packs. Set `currency` to the shop's currency in lower case. For a trial or local build (the recipe's `live` answer is no) the application creates the client with `simulate: true` and no secret is needed; for a live site set `secretKey` and `webhookSecret` to the owner's secret references and leave the variable names at their defaults unless the host uses others. Connect the provided `payments` to gift-cards and reservations. Never let a public site run simulated mode.",
+  "developerInstructions": "In the Stripe dashboard, copy the secret key into `STRIPE_SECRET_KEY` and the publishable key into `STRIPE_PUBLISHABLE_KEY`, add a webhook endpoint at the site's webhook route (such as https://studio.example.com/api/payments/webhook) for the events `checkout.session.completed` and `payment_intent.succeeded`, and copy its signing secret into `STRIPE_WEBHOOK_SECRET`. A restricted key needs write access to checkout sessions, customers, ephemeral keys, payment intents and refunds. Try it with a test-mode key (`sk_test_...`) first; `stripe listen` (the Stripe command-line tool) prints the signing secret for the events it forwards to a local server. To check it works: `await createPayments().createCheckout(request)` gives `ok: true` and an address on checkout.stripe.com; `NOT_CONFIGURED` names the variable that is empty. Stripe also sends `payment_intent.succeeded` for the payment behind every checkout; its metadata is empty, so the webhook route finds no `kind` to hand it to and leaves it.",
+  "suitability": {
+    "format": 1,
+    "jobs": [
+      "stripe-payments"
+    ],
+    "profiles": [
+      {
+        "id": "standard",
+        "load": {},
+        "cost": "metered",
+        "regions": [
+          "any"
+        ],
+        "compliance": [],
+        "provider": {
+          "name": "Stripe",
+          "tier": "Standard pricing",
+          "limitsSource": "https://stripe.com/en-es/pricing"
+        },
+        "notes": "Stripe's pricing page as it shows for Spain (stripe.com/pricing sends each visitor to their country's page; read on 2026-11-26): pay as you go, no setup or monthly fees; per successful card payment 1.5% + EUR 0.25 for standard European Economic Area cards, 2.8% + EUR 0.25 for premium ones, 2.5% + EUR 0.25 for UK cards and 3.15% + EUR 0.25 for other international cards, plus 2% when the currency is converted; Checkout at no extra charge; EUR 20.00 for each dispute received. Prices differ by country. Stripe's request rate limits were not checked."
+      }
+    ],
+    "notes": "Live mode needs a Stripe account. Simulated mode (simulate: true) needs no account, costs nothing and is for trials on the owner's machine and for checks only."
+  },
+  "infrastructure": {
+    "accounts": [
+      "Stripe"
+    ],
+    "deployedReason": "No deployed service: the application's server calls Stripe's API; simulated mode keeps checkouts in the server process."
+  },
+  "modules": {
+    "server": "server/index.ts"
+  },
+  "toolchains": {
+    "server": [
+      {
+        "name": "node",
+        "versionRange": ">=26.5.0 <27.0.0",
+        "probe": [
+          "node",
+          "--version"
+        ],
+        "install": {
+          "macos": [
+            "brew",
+            "install",
+            "node"
+          ],
+          "windows": [
+            "winget",
+            "install",
+            "--exact",
+            "--id",
+            "OpenJS.NodeJS"
+          ],
+          "linux": null
+        },
+        "manual": "Without the package manager, install Node 26 from nodejs.org (the installer, or the zip or tar archive with its folder put first on PATH); on Linux also from the NodeSource repository."
+      }
+    ]
+  },
+  "upstream": [],
+  "compatibility": {
+    "runtimes": {
+      "node": ">=26.5.0 <27.0.0"
+    },
+    "frameworks": {},
+    "dependencies": [],
+    "styles": {
+      "scope": "none",
+      "namespaces": [],
+      "conflicts": []
+    }
+  },
+  "maintenance": {
+    "owners": [
+      "Level N Ltd"
+    ],
+    "contact": "https://github.com/clodhub/stripe-payments/issues",
+    "repository": "https://github.com/clodhub/stripe-payments",
+    "updates": {
+      "source": "https://github.com/clodhub/stripe-payments/releases",
+      "strategy": "manual"
+    }
+  },
+  "classes": [
+    {
+      "reference": {
+        "name": "pkg:clod/com.clodhub/payments-class",
+        "version": "1.0.0",
+        "digest": "07b25ff856c3d49f17ff0e3be4e03c41ac3333466b42d640fab3a8e121fb2e1b"
+      },
+      "descriptor": {
+        "format": 3,
+        "name": "pkg:clod/com.clodhub/payments-class",
+        "version": "1.0.0",
+        "title": "Payments",
+        "summary": "Hosted checkout, signed completion events and refunds in the shop's currency, with a simulated mode",
+        "category": "payments/checkout",
+        "presentation": "none",
+        "provides": [
+          {
+            "type": "com.clodhub/payments",
+            "version": "1.0.0",
+            "path": "classes/payments-class/payments.json",
+            "modules": {
+              "server": [
+                "server/index.ts"
+              ]
+            }
+          }
+        ],
+        "requires": [],
+        "settings": {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}$"
+            },
+            "secretKey": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            },
+            "webhookSecret": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "inventory": [
+          {
+            "path": "classes/payments-class/check.mjs",
+            "digest": "ce13dbdaf7b995eab2f0bab229ee7c9223708a489dfa3eff7502d1af46cfc859"
+          },
+          {
+            "path": "classes/payments-class/payments.json",
+            "digest": "83c43a9d9f5994aa9cb41335715d75ccf1900fff25dd8d4812e94743c862ff9f"
+          },
+          {
+            "path": "classes/payments-class/runtime.mjs",
+            "digest": "1d85f0dae92d5c6c859cd48a4211a933718ae3e168554a2b00806183c4b661f0"
+          }
+        ],
+        "verification": [
+          {
+            "id": "shared",
+            "root": "package",
+            "argv": [
+              "node",
+              "classes/payments-class/check.mjs"
+            ],
+            "cwd": ".",
+            "prepare": [],
+            "tools": {
+              "node": "26.5"
+            },
+            "fixtures": [
+              "classes/payments-class/check.mjs"
+            ],
+            "locks": [],
+            "network": false,
+            "timeoutSeconds": 60,
+            "expectedExit": 0,
+            "scope": "required-local",
+            "requirements": []
+          }
+        ]
+      }
+    }
+  ],
+  "implements": [
+    {
+      "name": "pkg:clod/com.clodhub/payments-class",
+      "version": "1.0.0",
+      "digest": "07b25ff856c3d49f17ff0e3be4e03c41ac3333466b42d640fab3a8e121fb2e1b"
+    }
+  ],
+  "release": {
+    "channel": "features",
+    "fixes": []
+  },
+  "images": [],
+  "vulnerabilityWaivers": [],
+  "supportedPlatforms": [
+    "server"
+  ],
+  "licence": "Apache-2.0",
+  "licenceFile": "LICENCE",
+  "noticeFile": "NOTICE",
+  "platforms": [
+    "server"
+  ]
+}

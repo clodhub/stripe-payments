@@ -1,0 +1,66 @@
+{
+  "id": "com.clodhub.stripe-payments",
+  "name": "Stripe payments",
+  "kind": "component",
+  "status": "example",
+  "package": "pkg:clod/com.clodhub/stripe-payments",
+  "version": "0.1.0",
+  "ports": [
+    {
+      "id": "payments",
+      "name": "Payments",
+      "direction": "output",
+      "kind": "interface",
+      "type": "com.clodhub/payments",
+      "version": "1.0.0"
+    }
+  ],
+  "settings": [
+    {
+      "id": "currency",
+      "name": "Currency",
+      "type": "string",
+      "required": false,
+      "secret": false,
+      "default": "eur"
+    },
+    {
+      "id": "secretKeyVariable",
+      "name": "Secretkeyvariable",
+      "type": "string",
+      "required": false,
+      "secret": false,
+      "default": "STRIPE_SECRET_KEY"
+    },
+    {
+      "id": "webhookSecretVariable",
+      "name": "Webhooksecretvariable",
+      "type": "string",
+      "required": false,
+      "secret": false,
+      "default": "STRIPE_WEBHOOK_SECRET"
+    },
+    {
+      "id": "publishableKeyVariable",
+      "name": "Publishablekeyvariable",
+      "type": "string",
+      "required": false,
+      "secret": false,
+      "default": "STRIPE_PUBLISHABLE_KEY"
+    },
+    {
+      "id": "secretKey",
+      "name": "Secretkey",
+      "type": "string",
+      "required": false,
+      "secret": true
+    },
+    {
+      "id": "webhookSecret",
+      "name": "Webhooksecret",
+      "type": "string",
+      "required": false,
+      "secret": true
+    }
+  ]
+}
