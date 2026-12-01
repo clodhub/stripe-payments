@@ -1,12 +1,12 @@
 import { createPayments } from "../implementation/server/index.ts";
 
-// Example Studio takes a booking deposit: the reserve route starts a checkout, the simulated payment page pays it, the webhook
+// Example Shop takes a booking deposit: the reserve route starts a checkout, the simulated payment page pays it, the webhook
 // route reads the signed event, and the owner's cancellation refunds it. A live client (simulate left out) does the same with Stripe.
 export async function payAndRefundDeposit(): Promise<{ paid: boolean; amountTotal: number; kind: string; refunded: boolean }> {
   const payments = createPayments({ simulate: true });
   const reservationId = crypto.randomUUID();
   const checkout = await payments.createCheckout({
-    lineItems: [{ name: "Booking deposit: 05/06/2026 at 10:00", description: "Relaxing Massage, 60 minutes", amount: 3750 }],
+    lineItems: [{ name: "Booking deposit: 05/06/2026 at 10:00", description: "Example service 1, 60 minutes", amount: 3750 }],
     customerEmail: "ana@example.com",
     language: "en",
     metadata: { kind: "reservation", reservationId },
@@ -36,7 +36,7 @@ export async function payAndRefundDeposit(): Promise<{ paid: boolean; amountTota
   return { paid: completed.paid, amountTotal: completed.amountTotal, kind: completed.metadata.kind, refunded: refund.ok && !refund.already };
 }
 
-// The same deposit paid from Example Studio's app: the booking route answers the sheet's parameters (simulated while the site is
+// The same deposit paid from Example Shop's app: the booking route answers the sheet's parameters (simulated while the site is
 // not live, so the app shows its simulated sheet), the app's simulate call pays it, and the webhook route reads the
 // payment_intent.succeeded event as it reads a completed checkout.
 export async function payDepositBySheet(): Promise<{ kind: string; paid: boolean; amountTotal: number; event: string }> {

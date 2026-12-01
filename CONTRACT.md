@@ -54,7 +54,7 @@ A Stripe account with its secret key and publishable key, and a webhook endpoint
 - `node --test tests/web.test.ts` (web, required-local; tools: node 26.5)
 
 ## Scenarios and presentation
-A beauty studio takes a 50% deposit when a treatment is booked: reservations starts a checkout that expires after 35 minutes, Stripe posts the event when it is paid, and an owner's cancellation refunds the deposit once however often it is pressed. A customer books in the studio's iPhone app and pays the deposit in the payment sheet; the sheet payment's event confirms the booking as the checkout's would. A gift card buyer pays the full price and the card is issued from the webhook. A developer tries the whole shop on a laptop in simulated mode, paying on the application's own page or the app's simulated sheet.
+A shop takes a 50% deposit when a service is booked: reservations starts a checkout that expires after 35 minutes, Stripe posts the event when it is paid, and an owner's cancellation refunds the deposit once however often it is pressed. A customer books in the shop's iPhone app and pays the deposit in the payment sheet; the sheet payment's event confirms the booking as the checkout's would. A gift card buyer pays the full price and the card is issued from the webhook. A developer tries the whole shop on a laptop in simulated mode, paying on the application's own page or the app's simulated sheet.
 
 ## Updates and removal
 Patch updates replace the files only. The component stores nothing in live mode (Stripe keeps the payments and the customers of sheet payments); simulated payments last as long as the process. Removing the component leaves the Stripe account and its payments as they are; remove the webhook endpoint in Stripe's dashboard.

@@ -3,7 +3,7 @@
 ## For the agent
 Select this component for the payments slot when the shop takes card payments: booking deposits, gift cards or promotion packs. Set `currency` to the shop's currency in lower case. For a trial or local build (the recipe's `live` answer is no) the application creates the client with `simulate: true` and no secret is needed; for a live site set `secretKey` and `webhookSecret` to the owner's secret references and leave the variable names at their defaults unless the host uses others. Connect the provided `payments` to gift-cards and reservations. Never let a public site run simulated mode.
 
-- Select package `pkg:clod/com.clodhub/stripe-payments` version `0.1.0`.
+- Select package `pkg:clod/com.clodhub/stripe-payments` version `0.2.0`.
 - Settings to configure:
   - `currency` (string, slug; optional; default `eur`)
   - `secretKeyVariable` (string, environment; optional; default `STRIPE_SECRET_KEY`)
@@ -15,7 +15,7 @@ Select this component for the payments slot when the shop takes card payments: b
 - Secrets are given by reference (`secretRef`) only, never by value.
 
 ## For the developer
-In the Stripe dashboard, copy the secret key into `STRIPE_SECRET_KEY` and the publishable key into `STRIPE_PUBLISHABLE_KEY`, add a webhook endpoint at the site's webhook route (such as https://studio.example.com/api/payments/webhook) for the events `checkout.session.completed` and `payment_intent.succeeded`, and copy its signing secret into `STRIPE_WEBHOOK_SECRET`. A restricted key needs write access to checkout sessions, customers, ephemeral keys, payment intents and refunds. Try it with a test-mode key (`sk_test_...`) first; `stripe listen` (the Stripe command-line tool) prints the signing secret for the events it forwards to a local server. To check it works: `await createPayments().createCheckout(request)` gives `ok: true` and an address on checkout.stripe.com; `NOT_CONFIGURED` names the variable that is empty. Stripe also sends `payment_intent.succeeded` for the payment behind every checkout; its metadata is empty, so the webhook route finds no `kind` to hand it to and leaves it.
+In the Stripe dashboard, copy the secret key into `STRIPE_SECRET_KEY` and the publishable key into `STRIPE_PUBLISHABLE_KEY`, add a webhook endpoint at the site's webhook route (such as https://shop.example.com/api/payments/webhook) for the events `checkout.session.completed` and `payment_intent.succeeded`, and copy its signing secret into `STRIPE_WEBHOOK_SECRET`. A restricted key needs write access to checkout sessions, customers, ephemeral keys, payment intents and refunds. Try it with a test-mode key (`sk_test_...`) first; `stripe listen` (the Stripe command-line tool) prints the signing secret for the events it forwards to a local server. To check it works: `await createPayments().createCheckout(request)` gives `ok: true` and an address on checkout.stripe.com; `NOT_CONFIGURED` names the variable that is empty. Stripe also sends `payment_intent.succeeded` for the payment behind every checkout; its metadata is empty, so the webhook route finds no `kind` to hand it to and leaves it.
 
 The webhook route, in a Next.js application:
 

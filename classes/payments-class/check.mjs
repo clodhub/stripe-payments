@@ -32,12 +32,12 @@ assert.throws(() => create({ settings: { currency: 'euro' } }), RangeError);
 
 // A checkout keeps every request field; the request is not changed and later changes to it are not kept.
 const request = {
-  lineItems: [{ name: 'Relaxing Massage', description: '60 minutes', amount: 7500 }, { name: 'Deep Facial', amount: 4000, quantity: 2 }],
+  lineItems: [{ name: 'Example service 1', description: '60 minutes', amount: 7500 }, { name: 'Example service 2', amount: 4000, quantity: 2 }],
   customerEmail: 'ana@example.com',
   language: 'es',
   metadata: { kind: 'reservation', reservationId: 'r-1001', note: '' },
-  successUrl: 'https://studio.example.com/es/reserve/success?checkout={CHECKOUT_ID}',
-  cancelUrl: 'https://studio.example.com/es/reserve/cancelled',
+  successUrl: 'https://shop.example.com/es/reserve/success?checkout={CHECKOUT_ID}',
+  cancelUrl: 'https://shop.example.com/es/reserve/cancelled',
   expiresAt: new Date(clock + minutes(35)),
 };
 const sent = structuredClone(request);
@@ -54,9 +54,9 @@ const details = await payments.simulated.details(started.id);
 assert.deepEqual(details, {
   kind: 'checkout',
   summary: unpaid,
-  lineItems: [{ name: 'Relaxing Massage', description: '60 minutes', amount: 7500, quantity: 1 }, { name: 'Deep Facial', amount: 4000, quantity: 2 }],
-  successUrl: `https://studio.example.com/es/reserve/success?checkout=${started.id}`,
-  cancelUrl: 'https://studio.example.com/es/reserve/cancelled',
+  lineItems: [{ name: 'Example service 1', description: '60 minutes', amount: 7500, quantity: 1 }, { name: 'Example service 2', amount: 4000, quantity: 2 }],
+  successUrl: `https://shop.example.com/es/reserve/success?checkout=${started.id}`,
+  cancelUrl: 'https://shop.example.com/es/reserve/cancelled',
   expiresAt: sent.expiresAt,
   language: 'es',
 });
@@ -68,25 +68,25 @@ details.lineItems[0].amount = 1;
 details.summary.metadata.kind = 'changed';
 details.expiresAt.setTime(0);
 const kept = await payments.simulated.details(started.id);
-assert.deepEqual([kept.summary.metadata.kind, kept.lineItems[0].name, kept.lineItems[0].amount], ['reservation', 'Relaxing Massage', 7500]);
+assert.deepEqual([kept.summary.metadata.kind, kept.lineItems[0].name, kept.lineItems[0].amount], ['reservation', 'Example service 1', 7500]);
 assert.equal(kept.expiresAt.getTime(), sent.expiresAt.getTime());
 // Every simulated client in the process sees the checkout; an unknown id is nothing.
 assert.deepEqual(await create().checkout(started.id), unpaid);
 assert.equal(await payments.checkout('cs_unknown'), null);
 assert.equal(await payments.simulated.details('cs_unknown'), null);
 assert.equal(payments.simulated.complete('cs_unknown'), null);
-const pages = create({ simulatedCheckoutUrl: (id) => `https://studio.example.com/pay/${id}` });
+const pages = create({ simulatedCheckoutUrl: (id) => `https://shop.example.com/pay/${id}` });
 const elsewhere = await pages.createCheckout({ ...sent, expiresAt: new Date(clock + minutes(40)) });
-assert.equal(elsewhere.url, `https://studio.example.com/pay/${elsewhere.id}`);
+assert.equal(elsewhere.url, `https://shop.example.com/pay/${elsewhere.id}`);
 
 // Requests outside CheckoutRequest are refused, and its limits are kept.
 const valid = () => ({
-  lineItems: [{ name: 'Deep Facial', amount: 8000 }], metadata: { kind: 'gift' },
-  successUrl: 'https://studio.example.com/gift-cards/success', cancelUrl: 'https://studio.example.com/gift-cards',
+  lineItems: [{ name: 'Example service 2', amount: 8000 }], metadata: { kind: 'gift' },
+  successUrl: 'https://shop.example.com/gift-cards/success', cancelUrl: 'https://shop.example.com/gift-cards',
 });
 const refused = [
   ['no line items', (r) => { r.lineItems = []; }],
-  ['21 line items', (r) => { r.lineItems = Array.from({ length: 21 }, () => ({ name: 'Deep Facial', amount: 100 })); }],
+  ['21 line items', (r) => { r.lineItems = Array.from({ length: 21 }, () => ({ name: 'Example service 2', amount: 100 })); }],
   ['a zero amount', (r) => { r.lineItems[0].amount = 0; }],
   ['a fractional amount', (r) => { r.lineItems[0].amount = 80.5; }],
   ['an empty name', (r) => { r.lineItems[0].name = ' '; }],
@@ -200,7 +200,7 @@ for (const wrong of [
 // Sheet payments for an app's payment sheet: a payment the simulated route pays as it pays a checkout, read by the same
 // completion path, refunded by its own payment reference, never expiring as a checkout does.
 const sheetRequest = () => ({
-  lineItems: [{ name: 'Deep Facial', amount: 4000, quantity: 2 }], customerEmail: 'ana@example.com', metadata: { kind: 'gift', note: '' },
+  lineItems: [{ name: 'Example service 2', amount: 4000, quantity: 2 }], customerEmail: 'ana@example.com', metadata: { kind: 'gift', note: '' },
   ephemeralKeyVersion: '2020-08-27',
 });
 const sheet = await payments.createSheetPayment(sheetRequest());
@@ -209,7 +209,7 @@ for (const key of ['id', 'clientSecret', 'customer', 'ephemeralKey']) assert.ok(
 assert.notEqual((await payments.createSheetPayment(sheetRequest())).id, sheet.id);
 const sheetDetails = await payments.simulated.details(sheet.id);
 assert.deepEqual([sheetDetails.kind, sheetDetails.successUrl, sheetDetails.cancelUrl, sheetDetails.expiresAt, sheetDetails.language], ['sheet', null, null, null, null]);
-assert.deepEqual(sheetDetails.lineItems, [{ name: 'Deep Facial', amount: 4000, quantity: 2 }]);
+assert.deepEqual(sheetDetails.lineItems, [{ name: 'Example service 2', amount: 4000, quantity: 2 }]);
 const sheetUnpaid = await payments.checkout(sheet.id);
 assert.deepEqual([sheetUnpaid.id, sheetUnpaid.paid, sheetUnpaid.amountTotal, sheetUnpaid.currency, sheetUnpaid.metadata, sheetUnpaid.paymentReference],
   [sheet.id, false, 8000, 'EUR', { kind: 'gift' }, null]);
@@ -233,7 +233,7 @@ for (const [what, change] of [
   ['no line items', (r) => { r.lineItems = []; }],
   ['a customer email that is not one', (r) => { r.customerEmail = 'ana'; }],
   ['a metadata value that is not text', (r) => { r.metadata.amount = 80; }],
-  ['a checkout field', (r) => { r.successUrl = 'https://studio.example.com/'; }],
+  ['a checkout field', (r) => { r.successUrl = 'https://shop.example.com/'; }],
 ]) {
   const candidate = sheetRequest();
   change(candidate);

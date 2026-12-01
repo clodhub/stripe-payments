@@ -1,6 +1,6 @@
 {
   "name": "stripe-payments",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "sourceRevision": "219d7dc979278f850fe0efd83c5e11eee26c3217",
   "title": "Stripe payments",
   "description": "Card payments through Stripe's hosted checkout and through an app's native payment sheet, signed webhook events and refunds in the shop's currency, with a simulated mode that needs no Stripe account.",
@@ -90,11 +90,11 @@
     "integration": "Server only. The application creates one client per process with `createPayments()`, or `createPayments({ simulate: true })` for a trial, and gives it to gift-cards and reservations. Its webhook route reads the body with `await request.text()` and the header `payments.signatureHeader` names (`stripe-signature`), calls `verifyEvent`, reads the summary with `completedCheckout(event)` and hands it to the component that `summary.metadata.kind` names (`reservation` or `gift`, as the source did); a sheet payment's event takes the same path with the same metadata. `{CHECKOUT_ID}` in a success address becomes the checkout id. An app that pays with its payment sheet sends the Stripe API version of its SDK, which `createSheetPayment` makes the ephemeral key for, and reads `publishableKey` from the shop. In simulated mode the application serves the payment page at `/simulated-checkout?id=<id>` (or where `simulatedCheckoutUrl` says) and a route the apps' simulated sheet calls: each shows `simulated.details(id)`, calls `simulated.complete(id)` when the customer pays, posts `simulated.signedEvent(summary)` to its own webhook route and, for a checkout, sends the customer to the success address, or to the cancel address. Every simulated client in the process shares the checkouts, payments and refunds, because the route handlers of a Next.js application each have their own copy of the modules. Requests to Stripe stop after 80 seconds and are tried up to three times after a lost connection, a conflict or a server error, under one idempotency key, as the stripe package does.",
     "infrastructure": "A Stripe account with its secret key and publishable key, and a webhook endpoint at the application's webhook route for the events `checkout.session.completed` and `payment_intent.succeeded`, whose signing secret goes in the second variable. The package deploys nothing. Simulated mode needs no account and no network; never run it on a public site, because anyone can sign events with its published secret.",
     "verification": "`tests/web.test.ts` drives live mode two ways. With a `fetch` double: the form-encoded checkout (card only, adaptive pricing off, the page language, line items, metadata without empty values, `{CHECKOUT_SESSION_ID}`, the expiry) with the Stripe-Version and Idempotency-Key headers, refusals before any request, Stripe's errors, the retries, a session read back, and refunds with a replayed key and `charge_already_refunded`. Against a local fake of Stripe's HTTP API on 127.0.0.1 (`tests/fake-stripe.ts`, no network): a sheet payment's customer, ephemeral key in the SDK's API version and card payment intent, its `payment_intent.succeeded` event read as a completed payment, the intent read back, part and full refunds with a replayed key and `charge_already_refunded`, and Stripe's refusals. It checks webhook signatures against HMAC-SHA-256 computed with node:crypto for a known secret, with Stripe's extra header entries, tampering and the 300-second window both ways, the publishable key, simulated sheet payments, the settings template and the examples. The payments class's own suite (`classes/payments-class/check.mjs`) checks the shared behaviour in simulated mode: every request field kept, refused requests, expiry, sheet payments, the signed events read through the named header, refunds by idempotency key, and a live client without its secrets refusing without a request.",
-    "scenarios": "A beauty studio takes a 50% deposit when a treatment is booked: reservations starts a checkout that expires after 35 minutes, Stripe posts the event when it is paid, and an owner's cancellation refunds the deposit once however often it is pressed. A customer books in the studio's iPhone app and pays the deposit in the payment sheet; the sheet payment's event confirms the booking as the checkout's would. A gift card buyer pays the full price and the card is issued from the webhook. A developer tries the whole shop on a laptop in simulated mode, paying on the application's own page or the app's simulated sheet.",
+    "scenarios": "A shop takes a 50% deposit when a service is booked: reservations starts a checkout that expires after 35 minutes, Stripe posts the event when it is paid, and an owner's cancellation refunds the deposit once however often it is pressed. A customer books in the shop's iPhone app and pays the deposit in the payment sheet; the sheet payment's event confirms the booking as the checkout's would. A gift card buyer pays the full price and the card is issued from the webhook. A developer tries the whole shop on a laptop in simulated mode, paying on the application's own page or the app's simulated sheet.",
     "updates": "Patch updates replace the files only. The component stores nothing in live mode (Stripe keeps the payments and the customers of sheet payments); simulated payments last as long as the process. Removing the component leaves the Stripe account and its payments as they are; remove the webhook endpoint in Stripe's dashboard."
   },
   "agentInstructions": "Select this component for the payments slot when the shop takes card payments: booking deposits, gift cards or promotion packs. Set `currency` to the shop's currency in lower case. For a trial or local build (the recipe's `live` answer is no) the application creates the client with `simulate: true` and no secret is needed; for a live site set `secretKey` and `webhookSecret` to the owner's secret references and leave the variable names at their defaults unless the host uses others. Connect the provided `payments` to gift-cards and reservations. Never let a public site run simulated mode.",
-  "developerInstructions": "In the Stripe dashboard, copy the secret key into `STRIPE_SECRET_KEY` and the publishable key into `STRIPE_PUBLISHABLE_KEY`, add a webhook endpoint at the site's webhook route (such as https://studio.example.com/api/payments/webhook) for the events `checkout.session.completed` and `payment_intent.succeeded`, and copy its signing secret into `STRIPE_WEBHOOK_SECRET`. A restricted key needs write access to checkout sessions, customers, ephemeral keys, payment intents and refunds. Try it with a test-mode key (`sk_test_...`) first; `stripe listen` (the Stripe command-line tool) prints the signing secret for the events it forwards to a local server. To check it works: `await createPayments().createCheckout(request)` gives `ok: true` and an address on checkout.stripe.com; `NOT_CONFIGURED` names the variable that is empty. Stripe also sends `payment_intent.succeeded` for the payment behind every checkout; its metadata is empty, so the webhook route finds no `kind` to hand it to and leaves it.",
+  "developerInstructions": "In the Stripe dashboard, copy the secret key into `STRIPE_SECRET_KEY` and the publishable key into `STRIPE_PUBLISHABLE_KEY`, add a webhook endpoint at the site's webhook route (such as https://shop.example.com/api/payments/webhook) for the events `checkout.session.completed` and `payment_intent.succeeded`, and copy its signing secret into `STRIPE_WEBHOOK_SECRET`. A restricted key needs write access to checkout sessions, customers, ephemeral keys, payment intents and refunds. Try it with a test-mode key (`sk_test_...`) first; `stripe listen` (the Stripe command-line tool) prints the signing secret for the events it forwards to a local server. To check it works: `await createPayments().createCheckout(request)` gives `ok: true` and an address on checkout.stripe.com; `NOT_CONFIGURED` names the variable that is empty. Stripe also sends `payment_intent.succeeded` for the payment behind every checkout; its metadata is empty, so the webhook route finds no `kind` to hand it to and leaves it.",
   "suitability": {
     "format": 1,
     "jobs": [
@@ -184,13 +184,13 @@
     {
       "reference": {
         "name": "pkg:clod/com.clodhub/payments-class",
-        "version": "1.0.0",
-        "digest": "07b25ff856c3d49f17ff0e3be4e03c41ac3333466b42d640fab3a8e121fb2e1b"
+        "version": "1.1.0",
+        "digest": "0114e8d62f2798f0119cc69c8372ebf3b8a6a90c61b4d28cd1c54584f50319f7"
       },
       "descriptor": {
         "format": 3,
         "name": "pkg:clod/com.clodhub/payments-class",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "title": "Payments",
         "summary": "Hosted checkout, signed completion events and refunds in the shop's currency, with a simulated mode",
         "category": "payments/checkout",
@@ -230,7 +230,7 @@
         "inventory": [
           {
             "path": "classes/payments-class/check.mjs",
-            "digest": "ce13dbdaf7b995eab2f0bab229ee7c9223708a489dfa3eff7502d1af46cfc859"
+            "digest": "db967f62a999daa2cd496ffef4e457aaba398ed2f728493a9bfc82854c6da840"
           },
           {
             "path": "classes/payments-class/payments.json",
@@ -271,8 +271,8 @@
   "implements": [
     {
       "name": "pkg:clod/com.clodhub/payments-class",
-      "version": "1.0.0",
-      "digest": "07b25ff856c3d49f17ff0e3be4e03c41ac3333466b42d640fab3a8e121fb2e1b"
+      "version": "1.1.0",
+      "digest": "0114e8d62f2798f0119cc69c8372ebf3b8a6a90c61b4d28cd1c54584f50319f7"
     }
   ],
   "release": {

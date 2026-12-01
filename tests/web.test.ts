@@ -49,8 +49,8 @@ const deposit = () => ({
   customerEmail: "ana@example.com",
   language: "es",
   metadata: { kind: "reservation", reservationId: "665f1c2e9b1d4a0012345678", note: "" },
-  successUrl: "https://studio.example.com/reserve/success?session_id={CHECKOUT_ID}",
-  cancelUrl: "https://studio.example.com/reserve/cancelled",
+  successUrl: "https://shop.example.com/reserve/success?session_id={CHECKOUT_ID}",
+  cancelUrl: "https://shop.example.com/reserve/cancelled",
   expiresAt: new Date(NOW + 35 * 60 * 1000),
 });
 
@@ -95,8 +95,8 @@ test("a live checkout is the source's: card only, adaptive pricing off, page lan
     "metadata[kind]": "reservation",
     "metadata[reservationId]": "665f1c2e9b1d4a0012345678",
     customer_email: "ana@example.com",
-    success_url: "https://studio.example.com/reserve/success?session_id={CHECKOUT_SESSION_ID}",
-    cancel_url: "https://studio.example.com/reserve/cancelled",
+    success_url: "https://shop.example.com/reserve/success?session_id={CHECKOUT_SESSION_ID}",
+    cancel_url: "https://shop.example.com/reserve/cancelled",
     expires_at: String(Math.floor(NOW / 1000) + 35 * 60),
   });
 });
@@ -106,10 +106,10 @@ test("line items keep their descriptions and quantities in the client's currency
   const payments = createPayments({ env, fetch: double.fetcher, now, settings: { currency: "gbp" } });
   assert.equal(payments.currency, "GBP");
   const result = await payments.createCheckout({
-    lineItems: [{ name: "Gift card", description: "Gift for Ana from Luis", amount: 5000 }, { name: "Deep Facial", amount: 8000, quantity: 2 }],
+    lineItems: [{ name: "Gift card", description: "Gift for Ana from Luis", amount: 5000 }, { name: "Example service 2", amount: 8000, quantity: 2 }],
     metadata: { kind: "gift" },
-    successUrl: "https://studio.example.com/gift-cards/success?session_id={CHECKOUT_ID}",
-    cancelUrl: "https://studio.example.com/gift-cards/cancel",
+    successUrl: "https://shop.example.com/gift-cards/success?session_id={CHECKOUT_ID}",
+    cancelUrl: "https://shop.example.com/gift-cards/cancel",
   });
   assert.equal(result.ok, true);
   const form = new URLSearchParams(double.calls[0].body ?? "");
@@ -401,7 +401,7 @@ test("sheet payments outside the contract, or without the secret key, make no re
     { ...sheetRequest(), ephemeralKeyVersion: "latest" },
     { ...sheetRequest(), ephemeralKeyVersion: undefined },
     { ...sheetRequest(), lineItems: [] },
-    { ...sheetRequest(), successUrl: "https://studio.example.com/" },
+    { ...sheetRequest(), successUrl: "https://shop.example.com/" },
     { ...sheetRequest(), customerEmail: "ana" },
     { ...sheetRequest(), metadata: { "line[0]": "x" } },
   ]) {
