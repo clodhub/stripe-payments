@@ -1,7 +1,8 @@
-// A local fake of the part of Stripe's HTTP API the component calls (customers, ephemeral keys, payment intents, refunds),
-// served on 127.0.0.1 so the live client is tested over real HTTP without the network. It keeps what Stripe keeps,
-// refuses what Stripe refuses (wrong key, unknown objects, amounts below 0.50, an ephemeral key without an API version,
-// refunds beyond the payment), replays a request sent again under its idempotency key, and signs the events it sends.
+// A local fake of the part of Stripe's HTTP API the component calls (checkout sessions, customers, ephemeral keys, payment
+// intents, refunds), served on 127.0.0.1 so the live client is tested over real HTTP without the network. It keeps what
+// Stripe keeps, refuses what Stripe refuses (wrong key, unknown objects, amounts below 0.50, an ephemeral key without an API
+// version, refunds beyond the payment and, with managedPayments, a checkout that leaves Managed Payments on and names what it
+// handles), replays a request sent again under its idempotency key, and signs the events it sends.
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -10,6 +11,10 @@ export type Recorded = { method: string; path: string; headers: Record<string, s
 type Intent = {
   id: string; object: "payment_intent"; amount: number; amount_received: number; currency: string; customer: string | null; description: string | null;
   metadata: Record<string, string>; payment_method_types: string[]; status: string; client_secret: string; receipt_email: string | null; livemode: false;
+};
+type Session = {
+  id: string; object: "checkout.session"; url: string; mode: string | null; status: "open"; payment_status: "unpaid"; payment_method_types: string[];
+  managed_payments: { enabled: boolean }; metadata: Record<string, string>; livemode: false;
 };
 type Answer = { status: number; body: unknown };
 
@@ -35,8 +40,16 @@ function read(request: IncomingMessage): Promise<string> {
   });
 }
 
-export async function startFakeStripe(options: { secretKey: string; webhookSecret: string; now: () => Date }) {
+// Stripe's refusal on an account with Managed Payments on by default (Stripe's default for new accounts), as the sandbox
+// answers for payment_method_types; adaptive_pricing is refused the same way once payment_method_types is left out.
+const managedRefusal = (param: string) =>
+  `Unsupported parameter: ${param}. Managed Payments, which is enabled by default on your account, handles this parameter for you. ` +
+  `Remove ${param}, or pass managed_payments[enabled]=false to disable it for this request.`;
+
+// managedPayments: the account has Managed Payments on by default.
+export async function startFakeStripe(options: { secretKey: string; webhookSecret: string; now: () => Date; managedPayments?: boolean }) {
   const requests: Recorded[] = [];
+  const sessions = new Map<string, Session>();
   const customers = new Map<string, { id: string; object: "customer"; email: string | null }>();
   const ephemeralKeys = new Map<string, { id: string; secret: string; customer: string; version: string }>();
   const intents = new Map<string, Intent>();
@@ -46,6 +59,20 @@ export async function startFakeStripe(options: { secretKey: string; webhookSecre
   const next = (prefix: string) => `${prefix}${String(++counter).padStart(14, "0")}`;
 
   function route(method: string, path: string, form: URLSearchParams, version: string | undefined): Answer {
+    if (method === "POST" && path === "/v1/checkout/sessions") {
+      const managed = options.managedPayments === true && form.get("managed_payments[enabled]") !== "false";
+      for (const param of managed ? ["payment_method_types", "adaptive_pricing"] : []) {
+        if ([...form.keys()].some((name) => name.startsWith(`${param}[`))) return stripeError(400, null, managedRefusal(param));
+      }
+      const id = next("cs_test_");
+      const session: Session = {
+        id, object: "checkout.session", url: `https://checkout.stripe.com/c/pay/${id}`, mode: form.get("mode"), status: "open", payment_status: "unpaid",
+        payment_method_types: Object.values(nested(form, "payment_method_types")), managed_payments: { enabled: managed }, metadata: nested(form, "metadata"),
+        livemode: false,
+      };
+      sessions.set(id, session);
+      return { status: 200, body: session };
+    }
     if (method === "POST" && path === "/v1/customers") {
       const customer = { id: next("cus_test_"), object: "customer" as const, email: form.get("email") };
       customers.set(customer.id, customer);
@@ -146,6 +173,7 @@ export async function startFakeStripe(options: { secretKey: string; webhookSecre
   return {
     url,
     requests,
+    sessions,
     customers,
     ephemeralKeys,
     intents,

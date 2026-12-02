@@ -70,7 +70,7 @@ test("the settings template names only declared plain settings and renders to th
   assert.throws(() => createPayments({ simulate: true, simulatedCheckoutUrl: "/pay" as unknown as (id: string) => string }), RangeError);
 });
 
-test("a live checkout is the source's: card only, adaptive pricing off, page language, email, {CHECKOUT_SESSION_ID}, expiry", async () => {
+test("a live checkout is the source's: card only, adaptive pricing off, page language, email, {CHECKOUT_SESSION_ID}, expiry; Managed Payments off", async () => {
   const double = stripe(answer(200, { id: "cs_test_a1", object: "checkout.session", url: "https://checkout.stripe.com/c/pay/cs_test_a1" }));
   const payments = createPayments({ env, fetch: double.fetcher, now });
   assert.deepEqual([payments.mode, payments.currency, payments.signatureHeader], ["live", "EUR", "stripe-signature"]);
@@ -85,6 +85,7 @@ test("a live checkout is the source's: card only, adaptive pricing off, page lan
   assert.ok(call.body?.includes("line_items%5B0%5D%5Bprice_data%5D%5Bproduct_data%5D%5Bname%5D=Booking+deposit%3A+05%2F06%2F2026"));
   assert.deepEqual(Object.fromEntries(new URLSearchParams(call.body ?? "")), {
     mode: "payment",
+    "managed_payments[enabled]": "false",
     "payment_method_types[0]": "card",
     "adaptive_pricing[enabled]": "false",
     locale: "es",
@@ -99,6 +100,27 @@ test("a live checkout is the source's: card only, adaptive pricing off, page lan
     cancel_url: "https://shop.example.com/reserve/cancelled",
     expires_at: String(Math.floor(NOW / 1000) + 35 * 60),
   });
+});
+
+test("on an account with Managed Payments on by default, Stripe's default for new accounts, the checkout is made card only with it off", async () => {
+  clock.at = NOW;
+  const managed = await startFakeStripe({ secretKey: KEY, webhookSecret: WEBHOOK, now, managedPayments: true });
+  try {
+    const toManaged = ((input: string | URL | Request, init?: RequestInit) => fetch(String(input).replace(API, managed.url), init)) as typeof fetch;
+    const made = await createPayments({ env, fetch: toManaged, now }).createCheckout(deposit());
+    assert.ok(made.ok, JSON.stringify(made));
+    const session = managed.sessions.get(made.id);
+    assert.deepEqual([session?.payment_method_types, session?.managed_payments, made.url], [["card"], { enabled: false }, session?.url]);
+    // The same request without the field is refused, as Stripe refuses it.
+    const form = new URLSearchParams(managed.requests[0].form);
+    form.delete("managed_payments[enabled]");
+    const refused = await fetch(`${managed.url}/v1/checkout/sessions`, { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: form });
+    assert.equal(refused.status, 400);
+    assert.match(((await refused.json()) as { error: { message: string } }).error.message, /^Unsupported parameter: payment_method_types\. Managed Payments/);
+    assert.equal(managed.sessions.size, 1);
+  } finally {
+    await managed.close();
+  }
 });
 
 test("line items keep their descriptions and quantities in the client's currency; no language is the browser's", async () => {

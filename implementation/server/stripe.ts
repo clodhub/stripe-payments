@@ -24,10 +24,13 @@ export function stripeLocale(language: string | null): string {
 }
 
 // The source's checkout: card payments only, adaptive pricing off, the page language, the customer's email, the expiry
-// (see SOURCE.md).
+// (see SOURCE.md); and Managed Payments off.
 export function checkoutForm(request: CheckedRequest, currency: string): Array<[string, string]> {
   const fields: Array<[string, string]> = [
-    ["mode", "payment"], ["payment_method_types[0]", "card"], ["adaptive_pricing[enabled]", "false"], ["locale", stripeLocale(request.language)],
+    ["mode", "payment"],
+    // The shop is the seller and handles its own tax, so Managed Payments stays off, also where an account turns it on by default.
+    ["managed_payments[enabled]", "false"],
+    ["payment_method_types[0]", "card"], ["adaptive_pricing[enabled]", "false"], ["locale", stripeLocale(request.language)],
   ];
   request.lineItems.forEach((line, index) => {
     const item = `line_items[${index}]`;
