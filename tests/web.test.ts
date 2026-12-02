@@ -102,7 +102,7 @@ test("a live checkout is the source's: card only, adaptive pricing off, page lan
   });
 });
 
-test("on an account with Managed Payments on by default, Stripe's default for new accounts, the checkout is made card only with it off", async () => {
+test("on an account with Managed Payments on by default, the checkout is made card only with it off", async () => {
   clock.at = NOW;
   const managed = await startFakeStripe({ secretKey: KEY, webhookSecret: WEBHOOK, now, managedPayments: true });
   try {

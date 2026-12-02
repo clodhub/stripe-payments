@@ -40,7 +40,7 @@ function read(request: IncomingMessage): Promise<string> {
   });
 }
 
-// Stripe's refusal on an account with Managed Payments on by default (Stripe's default for new accounts), as the sandbox
+// Stripe's refusal on an account with Managed Payments on by default, as the sandbox
 // answers for payment_method_types; adaptive_pricing is refused the same way once payment_method_types is left out.
 const managedRefusal = (param: string) =>
   `Unsupported parameter: ${param}. Managed Payments, which is enabled by default on your account, handles this parameter for you. ` +
