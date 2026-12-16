@@ -1,0 +1,543 @@
+{
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "com.clodhub/payments",
+    "version": "1.0.0",
+    "description": "Hosted checkout, verified payment facts and refunds; native payment hand-off and simulation are separate."
+  },
+  "methods": [
+    {
+      "name": "createPayments",
+      "description": "Create a hosted payment client with provider settings; simulation is application test support.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "options",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/CreateOptions"
+          }
+        }
+      ],
+      "result": {
+        "name": "payments",
+        "schema": {
+          "$ref": "#/components/schemas/Payments"
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ],
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidSettings"
+        }
+      ]
+    },
+    {
+      "name": "Payments.createCheckout",
+      "description": "Starts a hosted card payment for the line items in the client's currency and resolves to the checkout id and the address to send the customer to. A request outside CheckoutRequest is INVALID_REQUEST, a live client without its secret key NOT_CONFIGURED, a provider refusal or outage PROVIDER_ERROR.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "request",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/CheckoutRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "id": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "id",
+                "url"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "enum": [
+                    "INVALID_REQUEST",
+                    "NOT_CONFIGURED",
+                    "PROVIDER_ERROR"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "code",
+                "message"
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.verifyEvent",
+      "description": "Resolves to the event when the signature (the value of the request header named by signatureHeader) signs this exact body with the webhook secret within 300 seconds of now, either way. A null or empty signature is MISSING_SIGNATURE; otherwise a live client without its webhook secret is NOT_CONFIGURED, whatever the event; anything else (another body, a changed or old signature, a body that is not an event) is INVALID_SIGNATURE.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "rawBody",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The request body exactly as received."
+        },
+        {
+          "name": "signature",
+          "required": true,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "event": {
+                  "$ref": "#/components/schemas/PaymentEvent"
+                }
+              },
+              "required": [
+                "ok",
+                "event"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "enum": [
+                    "MISSING_SIGNATURE",
+                    "NOT_CONFIGURED",
+                    "INVALID_SIGNATURE"
+                  ]
+                }
+              },
+              "required": [
+                "ok",
+                "code"
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.completedCheckout",
+      "description": "The summary of a completed checkout event, or of a succeeded sheet payment's event (payment_intent.succeeded), carrying the metadata its request gave, returned itself; null for any other event. Both reach what was bought by the same path.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "event",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/PaymentEvent"
+          }
+        }
+      ],
+      "result": {
+        "name": "summary",
+        "schema": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/CheckoutSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.checkout",
+      "description": "Resolves to the current summary of a checkout or a sheet payment by id; null when there is none, when the id cannot name one, when a live client has no secret key, or when the provider cannot be reached.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "summary",
+        "schema": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/CheckoutSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.refund",
+      "description": "Refunds a payment of a checkout or a sheet, all that is left of it or `amount`, and resolves to the refund id. The same idempotency key with the same values repeats the first refund's id with `already` true; a payment already refunded in full gives `id` null and `already` true. A request the provider refuses or would refuse (an unknown or empty payment reference, a key that is empty, over 255 characters or not printable ASCII, an amount that is not a positive integer or is more than is left, a key reused with other values) is PROVIDER_ERROR; a live client without its secret key is NOT_CONFIGURED.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "request",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "paymentReference": {
+                "type": "string",
+                "description": "A CheckoutSummary's paymentReference."
+              },
+              "idempotencyKey": {
+                "type": "string",
+                "description": "Names this refund, such as refund:<reservation id>."
+              },
+              "amount": {
+                "type": "integer",
+                "description": "In minor units; all that is left when omitted."
+              }
+            },
+            "required": [
+              "paymentReference",
+              "idempotencyKey"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "already": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "ok",
+                "id",
+                "already"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "enum": [
+                    "NOT_CONFIGURED",
+                    "PROVIDER_ERROR"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "code",
+                "message"
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    }
+  ],
+  "components": {
+    "schemas": {
+      "LineItem": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250,
+            "description": "Shown on the payment page."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Shown under the name; left out when empty."
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Unit price in minor units.",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          }
+        },
+        "required": [
+          "name",
+          "amount"
+        ],
+        "additionalProperties": false
+      },
+      "CheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "lineItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "customerEmail": {
+            "type": "string",
+            "description": "The customer's email address, filled in on the payment page; none when empty."
+          },
+          "language": {
+            "type": "string",
+            "description": "A language code for the payment page, such as en, es or pt-BR; the customer's browser language when the provider has no page in it, or when empty."
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "maxProperties": 50,
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "description": "Text values the payment carries back on completion; `kind` names what was bought (reservation, gift). A key is 1 to 40 characters without square brackets; a key whose value is empty is left out, as the provider leaves it out."
+          },
+          "successUrl": {
+            "type": "string",
+            "description": "Where the customer goes after paying, an absolute http or https address; {CHECKOUT_ID} in it is replaced by the checkout id."
+          },
+          "cancelUrl": {
+            "type": "string",
+            "description": "Where the customer goes on leaving the payment page, an absolute http or https address."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the checkout stops accepting payment: from 30 minutes to 24 hours ahead (give at least 31 minutes, so the provider still counts 30 when the request arrives); 24 hours after creation when omitted."
+          }
+        },
+        "required": [
+          "lineItems",
+          "metadata",
+          "successUrl",
+          "cancelUrl"
+        ],
+        "additionalProperties": false
+      },
+      "CheckoutSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The checkout id, or a sheet payment's id."
+          },
+          "paid": {
+            "type": "boolean",
+            "description": "Whether the payment succeeded."
+          },
+          "amountTotal": {
+            "type": "integer",
+            "description": "What the checkout charges in all, in minor units."
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "An upper-case ISO 4217 code."
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "maxProperties": 50,
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "description": "Text values the payment carries back on completion; `kind` names what was bought (reservation, gift). A key is 1 to 40 characters without square brackets; a key whose value is empty is left out, as the provider leaves it out."
+          },
+          "paymentReference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What a refund names (a Stripe payment intent; a sheet payment's own id); null until paid."
+          },
+          "customerEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The email address on the payment page; null when none is known, and for a sheet payment, whose address stays with the provider's customer."
+          }
+        },
+        "required": [
+          "id",
+          "paid",
+          "amountTotal",
+          "currency",
+          "metadata",
+          "paymentReference",
+          "customerEmail"
+        ],
+        "additionalProperties": false
+      },
+      "PaymentEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "data": {}
+        },
+        "required": [
+          "type",
+          "data"
+        ],
+        "description": "A verified provider event; read it with completedCheckout."
+      },
+      "CreateOptions": {
+        "type": "object",
+        "properties": {
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Where the secret key, the webhook secret and the publishable key are read, in the variables the settings name; the server's environment by default."
+          },
+          "settings": {
+            "type": "object",
+            "description": "Settings that replace the installed ones, such as currency (a lower-case ISO 4217 code)."
+          },
+          "fetch": {
+            "description": "The fetch function for provider requests; the global fetch by default. A simulated client never calls it."
+          },
+          "now": {
+            "description": "Returns the current Date; the system clock by default."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Payments": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "The client's currency, an upper-case ISO 4217 code."
+          },
+          "signatureHeader": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "The request header the provider puts the webhook signature in, lower case (stripe-signature for Stripe), the same in simulated mode. The webhook route passes request.headers.get(signatureHeader) to verifyEvent."
+          }
+        },
+        "required": [
+          "currency",
+          "signatureHeader"
+        ]
+      }
+    },
+    "errors": {
+      "InvalidSettings": {
+        "code": -32020,
+        "message": "RangeError: a setting outside its grammar, a currency that is not a three-letter code, or a simulatedCheckoutUrl that is not a function"
+      }
+    }
+  },
+  "x-clodhub-modules": {
+    "server": "server/index.ts"
+  }
+}
