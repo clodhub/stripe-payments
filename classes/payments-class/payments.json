@@ -1,0 +1,698 @@
+{
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "com.clodhub/payments",
+    "version": "1.0.0",
+    "description": "Hosted checkout, verified payment facts and refunds; native payment hand-off and simulation are separate."
+  },
+  "methods": [
+    {
+      "name": "createPayments",
+      "description": "Create a hosted payment client with provider settings; simulation is application test support.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "options",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/CreateOptions"
+          }
+        }
+      ],
+      "result": {
+        "name": "payments",
+        "schema": {
+          "$ref": "#/components/schemas/Payments"
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ],
+      "errors": [
+        {
+          "$ref": "#/components/errors/InvalidSettings"
+        }
+      ]
+    },
+    {
+      "name": "Payments.createCheckout",
+      "description": "Create once for the durable key and immutable request. Every native creation step uses a stable derived key. Lost replies and uncertain provider outcomes return UNKNOWN_OUTCOME; changed payloads conflict.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "request",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/CheckoutRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "id": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "id",
+                "url"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "enum": [
+                    "INVALID_REQUEST",
+                    "NOT_CONFIGURED",
+                    "PROVIDER_ERROR",
+                    "UNKNOWN_OUTCOME",
+                    "CONFLICT"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "code",
+                "message"
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.verifyEvent",
+      "description": "Resolves to the event when the signature (the value of the request header named by signatureHeader) signs this exact body with the webhook secret within 300 seconds of now, either way. A null or empty signature is MISSING_SIGNATURE; otherwise a live client without its webhook secret is NOT_CONFIGURED, whatever the event; anything else (another body, a changed or old signature, a body that is not an event) is INVALID_SIGNATURE.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "rawBody",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The request body exactly as received."
+        },
+        {
+          "name": "signature",
+          "required": true,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "event": {
+                  "$ref": "#/components/schemas/PaymentEvent"
+                }
+              },
+              "required": [
+                "ok",
+                "event"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "enum": [
+                    "MISSING_SIGNATURE",
+                    "NOT_CONFIGURED",
+                    "INVALID_SIGNATURE"
+                  ]
+                }
+              },
+              "required": [
+                "ok",
+                "code"
+              ]
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.completedCheckout",
+      "description": "The summary of a completed checkout event, or of a succeeded sheet payment's event (payment_intent.succeeded), carrying the metadata its request gave, returned itself; null for any other event. Both reach what was bought by the same path.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "event",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/PaymentEvent"
+          }
+        }
+      ],
+      "result": {
+        "name": "summary",
+        "schema": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/CheckoutSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.checkout",
+      "description": "Read authoritative hosted-checkout status and exact amounts. Native payment references use NativePayments.payment. Null includes unavailable or unrecognised results and is not proof of no payment.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "summary",
+        "schema": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/CheckoutSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.refund",
+      "description": "Request a bounded, repeatable refund. Success includes its current status, not a guarantee of settlement. An already-refunded payment without a matching recorded result conflicts and requires reconciliation.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "request",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/RefundRequest"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": true
+                },
+                "id": {
+                  "type": "string"
+                },
+                "already": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "enum": [
+                    "pending",
+                    "succeeded",
+                    "failed",
+                    "cancelled"
+                  ]
+                }
+              },
+              "required": [
+                "ok",
+                "id",
+                "already",
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "const": false
+                },
+                "code": {
+                  "enum": [
+                    "INVALID_REQUEST",
+                    "NOT_CONFIGURED",
+                    "PROVIDER_ERROR",
+                    "UNKNOWN_OUTCOME",
+                    "CONFLICT"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    },
+    {
+      "name": "Payments.refundStatus",
+      "description": "Read authoritative refund status without submitting another refund. Null is not proof of absence.",
+      "paramStructure": "by-position",
+      "params": [
+        {
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/RefundSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "tags": [
+        {
+          "name": "typescript"
+        }
+      ]
+    }
+  ],
+  "components": {
+    "schemas": {
+      "LineItem": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250,
+            "description": "Shown on the payment page."
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Shown under the name; left out when empty."
+          },
+          "amount": {
+            "$ref": "#/components/schemas/PositiveMoney"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "name",
+          "amount"
+        ],
+        "additionalProperties": false
+      },
+      "CheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "lineItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "customerEmail": {
+            "type": "string",
+            "description": "The customer's email address, filled in on the payment page; none when empty."
+          },
+          "language": {
+            "type": "string",
+            "description": "A language code for the payment page, such as en, es or pt-BR; the customer's browser language when the provider has no page in it, or when empty."
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "maxProperties": 50,
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "description": "Text values the payment carries back on completion; `kind` names what was bought (reservation, gift). A key is 1 to 40 characters without square brackets; a key whose value is empty is left out, as the provider leaves it out."
+          },
+          "successUrl": {
+            "type": "string",
+            "description": "Where the customer goes after paying, an absolute http or https address; {CHECKOUT_ID} in it is replaced by the checkout id."
+          },
+          "cancelUrl": {
+            "type": "string",
+            "description": "Where the customer goes on leaving the payment page, an absolute http or https address."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?!0000)\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "description": "An immutable expiry 30 minutes to 24 hours after requestedAt. Validation uses that original instant so an accepted request remains replayable as time passes."
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~](?:[ -~]{0,253}[!-~])?$",
+            "description": "Opaque operation key, scoped by the caller to its organisation and command. Reuse unchanged after an uncertain result."
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?!0000)\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "description": "The original durable creation instant. Keep it unchanged on every retry. No write is submitted at age 23 hours or older; UNKNOWN_OUTCOME then requires checking the provider's recorded state."
+          }
+        },
+        "required": [
+          "lineItems",
+          "metadata",
+          "successUrl",
+          "cancelUrl",
+          "idempotencyKey",
+          "requestedAt"
+        ],
+        "additionalProperties": false
+      },
+      "CheckoutSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The checkout id, or a sheet payment's id."
+          },
+          "paid": {
+            "type": "boolean",
+            "description": "Whether the payment succeeded."
+          },
+          "amountTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "An upper-case ISO 4217 code."
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "maxProperties": 50,
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "description": "Text values the payment carries back on completion; `kind` names what was bought (reservation, gift). A key is 1 to 40 characters without square brackets; a key whose value is empty is left out, as the provider leaves it out."
+          },
+          "paymentReference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What a refund names (a Stripe payment intent; a sheet payment's own id); null until paid."
+          },
+          "customerEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The email address on the payment page; null when none is known, and for a sheet payment, whose address stays with the provider's customer."
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "paid",
+              "cancelled",
+              "failed",
+              "expired"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "paid",
+          "amountTotal",
+          "currency",
+          "metadata",
+          "paymentReference",
+          "customerEmail",
+          "status"
+        ],
+        "additionalProperties": false,
+        "description": "Authoritative payment facts without client secrets. Currency equals amountTotal.currency. Null lookup results establish neither absence nor a safe new charge."
+      },
+      "PaymentEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "data": {}
+        },
+        "required": [
+          "type",
+          "data"
+        ],
+        "description": "A verified provider event; read it with completedCheckout."
+      },
+      "CreateOptions": {
+        "type": "object",
+        "properties": {
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Where the secret key, the webhook secret and the publishable key are read, in the variables the settings name; the server's environment by default."
+          },
+          "settings": {
+            "type": "object",
+            "description": "Settings that replace the installed ones, such as currency (a lower-case ISO 4217 code)."
+          },
+          "fetch": {
+            "description": "Local function for provider requests; the global fetch by default."
+          },
+          "now": {
+            "description": "Local callback returning the authority's current Date; exchanged dates use YYYY-MM-DDTHH:mm:ss.sssZ in Coordinated Universal Time."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Payments": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "The client's currency, an upper-case ISO 4217 code."
+          },
+          "signatureHeader": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "description": "The header carrying the provider's signature. Supply the original received body to verifyEvent."
+          }
+        },
+        "required": [
+          "currency",
+          "signatureHeader"
+        ]
+      },
+      "Money": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "PositiveMoney": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amountMinor",
+          "currency"
+        ],
+        "properties": {
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "RefundRequest": {
+        "type": "object",
+        "properties": {
+          "paymentReference": {
+            "type": "string",
+            "description": "The provider's payment reference."
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[!-~](?:[ -~]{0,253}[!-~])?$",
+            "description": "Opaque operation key, scoped by the caller to its organisation and command. Reuse unchanged after an uncertain result."
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?!0000)\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "description": "The original durable creation instant. Keep it unchanged on every retry. No write is submitted at age 23 hours or older; UNKNOWN_OUTCOME then requires checking the provider's recorded state."
+          },
+          "amount": {
+            "$ref": "#/components/schemas/PositiveMoney"
+          }
+        },
+        "required": [
+          "paymentReference",
+          "idempotencyKey",
+          "requestedAt"
+        ],
+        "additionalProperties": false
+      },
+      "RefundSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paymentReference": {
+            "type": "string"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "paymentReference",
+          "amount",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "errors": {
+      "InvalidSettings": {
+        "code": -32020,
+        "message": "RangeError: a setting outside its grammar, a currency that is not a three-letter code, or a simulatedCheckoutUrl that is not a function"
+      }
+    }
+  },
+  "x-clodhub-modules": {
+    "server": "server/index.ts"
+  },
+  "x-clodhub-repetition": {
+    "maximumReplayHours": 23,
+    "futureClockAllowanceSeconds": 300,
+    "unknownOutcome": "Keep the original key, requestedAt and payload. Check the provider's recorded state rather than creating a fresh key after the retry deadline.",
+    "conflict": "The key was reused with a changed payload; do not overwrite its original durable intent."
+  }
+}
