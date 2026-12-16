@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "jobs": [
+    "stripe-payments"
+  ],
+  "profiles": [
+    {
+      "id": "standard",
+      "load": {},
+      "cost": "metered",
+      "regions": [
+        "any"
+      ],
+      "compliance": [],
+      "provider": {
+        "name": "Stripe",
+        "tier": "Standard pricing",
+        "limitsSource": "https://stripe.com/en-es/pricing"
+      },
+      "notes": "Stripe's pricing page as it shows for Spain (stripe.com/pricing sends each visitor to their country's page; read on 2026-11-26): pay as you go, no setup or monthly fees; per successful card payment 1.5% + EUR 0.25 for standard European Economic Area cards, 2.8% + EUR 0.25 for premium ones, 2.5% + EUR 0.25 for UK cards and 3.15% + EUR 0.25 for other international cards, plus 2% when the currency is converted; Checkout at no extra charge; EUR 20.00 for each dispute received. Prices differ by country. Stripe's request rate limits were not checked."
+    }
+  ],
+  "notes": "Live mode needs a Stripe account. Simulated mode (simulate: true) needs no account, costs nothing and is for trials on the owner's machine and for checks only."
+}
